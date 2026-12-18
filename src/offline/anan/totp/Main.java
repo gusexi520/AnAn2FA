@@ -30,6 +30,7 @@ public final class Main extends Activity {
     boolean saving;
     List<Token> items=new ArrayList<>();
     Vault vault;
+    AppLock appLock;
     LinearLayout base, body;
     EditText search;
     ScrollView scroll;
@@ -58,6 +59,7 @@ public final class Main extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         getWindow().setDecorFitsSystemWindows(false);
         vault=new Vault(this);
+        appLock=new AppLock(getNoBackupFilesDir());
         base=col(); base.setBackgroundColor(BG);
         base.setOnApplyWindowInsetsListener((v,w)->{
             Insets i=w.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
@@ -105,7 +107,11 @@ public final class Main extends Activity {
             failed=false;locked=false;home();tick.run();
             Runnable after=pending;pending=null;if(after!=null)after.run();
         };
-        if(secure())verify("解锁安安验证器",action);else action.run();
+        switch(appLock.access(secure())){
+            case VERIFY: verify("解锁安安验证器",action);break;
+            case SETUP: gate();break;
+            case DIRECT: action.run();break;
+        }
     }
     void forgetViews(){
         items.clear();matches.clear();
@@ -116,8 +122,13 @@ public final class Main extends Activity {
         base.removeAllViews();base.setGravity(Gravity.CENTER);
         base.addView(logo(),lp(78,78));
         base.addView(center(failed?"账号库读取失败":"安安验证器",24,INK,true),margin(-1,-2,0,20,0,10));
-        base.addView(center(failed?"原数据已保留，请解锁手机后重试":"验证身份后查看动态验证码",14,SUB,false));
-        base.addView(button(failed?"重试":"解锁",GREEN,WHITE,this::unlock),margin(176,52,0,26,0,0));
+        AppLock.Access access=appLock.access(secure());
+        boolean setup=access==AppLock.Access.SETUP;
+        String subtitle=setup?"应用锁已开启，请先恢复手机锁屏密码":failed?"原数据已保留，请解锁手机后重试":
+                access==AppLock.Access.DIRECT?"离线生成动态验证码":"验证身份后查看动态验证码";
+        base.addView(center(subtitle,14,SUB,false));
+        String action=setup?"设置锁屏密码":failed?"重试":access==AppLock.Access.DIRECT?"打开":"解锁";
+        base.addView(button(action,GREEN,WHITE,setup?this::openSecurity:this::unlock),margin(176,52,0,26,0,0));
         if(visible)Motion.enter(base.getChildAt(0),dp(7),185,0,.2f);
     }
     void home(){
@@ -498,16 +509,57 @@ public final class Main extends Activity {
         saving=true;try{search.setText("");}finally{saving=false;}
         render(true);return true;
     }
+    void openSecurity(){
+        try{startActivity(new Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS));}
+        catch(ActivityNotFoundException ex){toast("请在手机设置中添加锁屏密码");}
+    }
+    void setAppLock(boolean enable){
+        if(locked||!visible||auth!=null)return;
+        if(!secure()){openSecurity();return;}
+        final Dialog current=sheet;
+        final int generation=epoch;
+        Runnable save=()->{
+            if(locked||!visible||generation!=epoch||current==null||sheet!=current||!current.isShowing())return;
+            if(!secure()){toast("请先设置手机锁屏密码");return;}
+            try{appLock.write(enable);}
+            catch(IOException|RuntimeException e){toast("无法保存应用锁设置，请检查存储空间");manage();return;}
+            manage();
+            toast(enable?"已开启应用锁":"已关闭应用锁");
+        };
+        if(enable)save.run();
+        else verify("关闭应用锁后可直接查看验证码",save);
+    }
     void manage(){
         LinearLayout box=panel("账号管理");
         hint(box,"本机保存  ·  "+items.size()+" 个账号");
-        hint(box,secure()?"已启用系统身份验证，离开后自动锁定。":"当前手机没有安全锁屏。请设置锁屏密码，以启用应用锁和密钥查看功能。");
-        if(secure())primary(box,"立即锁定",()->{
+        boolean hasLock=secure();
+        boolean enabled=appLock.access(hasLock)==AppLock.Access.VERIFY;
+        LinearLayout card=col();card.setBackground(round(enabled?MINT:BG,16));pad(card,14,6,14,14);
+        Switch toggle=new Switch(this);
+        toggle.setText("打开应用时验证身份");toggle.setTextColor(INK);toggle.setTextSize(16);
+        toggle.setTypeface(Typeface.DEFAULT_BOLD);toggle.setMinHeight(dp(52));
+        toggle.setSwitchPadding(dp(8));toggle.setShowText(false);toggle.setSaveEnabled(false);
+        toggle.setChecked(enabled);toggle.setEnabled(hasLock);
+        toggle.setOnCheckedChangeListener((view,checked)->{
+            if(checked==enabled)return;
+            // The control reflects only the committed preference, even if the user cancels.
+            view.setChecked(enabled);
+            setAppLock(checked);
+        });
+        card.addView(toggle,lp(-1,-2));
+        TextView note=txt(!hasLock?"请先设置手机锁屏密码，即可使用应用锁。":
+                enabled?"打开应用或从后台返回时，需用指纹或手机锁屏密码解锁。":
+                "任何能使用这部已解锁手机的人，都可以查看和复制动态验证码。",14,SUB,false);
+        note.setLineSpacing(dp(3),1);card.addView(note,lp(-1,-2));
+        box.addView(card,margin(-1,-2,0,4,0,4));
+        if(!hasLock)action(box,"前往手机安全设置",this::openSecurity);
+        hint(box,"查看密钥和二维码、导出备份、删除账号始终需要验证身份。");
+        if(enabled)primary(box,"立即锁定",()->{
             close();locked=true;ui.removeCallbacks(tick);forgetViews();gate();
         });
         if(!items.isEmpty())action(box,"导出加密备份",()->verify("导出加密备份",()->password(null)));
         action(box,"从备份恢复",()->pick(IN));
-        action(box,"使用说明",()->message("使用说明","从 Google 身份验证器迁移时，点「添加账号 → 导入 Google 验证器」，逐张扫码或从相册选择。确认后请核对验证码。\n\n在网站的两步验证设置中选择验证器应用。添加后，请将动态验证码填回网站完成绑定。\n\n点账号详情，验证身份后可查看二维码，点原始密钥旁的「复制密钥」可复制完整密钥。请勿分享给他人。若验证码无效，请检查手机是否启用了自动时间。\n\n账号加密保存在本机。卸载、清除数据或更换手机前请导出备份，并妥善保存网站恢复码和备份密码。\n\n安安验证器 1.2.2  ·  Android 11+\n二维码组件 ZXing Core 3.5.3（Apache 2.0）"));
+        action(box,"使用说明",()->message("使用说明","在「管理」中可切换「打开应用时验证身份」。关闭前需验证一次，随后打开应用可直接查看动态验证码。敏感操作仍需验证。\n\n从 Google 身份验证器迁移时，点「添加账号 → 导入 Google 验证器」，逐张扫码或从相册选择。确认后请核对验证码。\n\n在网站的两步验证设置中选择验证器应用。添加后，请将动态验证码填回网站完成绑定。\n\n点账号详情，验证身份后可查看二维码，点原始密钥旁的「复制密钥」可复制完整密钥。请勿分享给他人。若验证码无效，请检查手机是否启用了自动时间。\n\n账号加密保存在本机。卸载、清除数据或更换手机前请导出备份，并妥善保存网站恢复码和备份密码。\n\n安安验证器 1.3.0  ·  Android 11+\n二维码组件 ZXing Core 3.5.3（Apache 2.0）"));
         hint(box,"卸载或清除数据会删除本机账号。请先备份，并保留各网站的恢复码。");
     }
     void pick(int mode){
