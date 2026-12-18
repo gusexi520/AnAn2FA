@@ -1,0 +1,16 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="offline.anan.totp" android:versionCode="5" android:versionName="1.2.2">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="35"/>
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
+    <application android:label="安安验证器" android:icon="@mipmap/launcher" android:roundIcon="@mipmap/launcher" android:theme="@style/App" android:allowBackup="false" android:fullBackupContent="false" android:usesCleartextTraffic="false">
+        <activity android:name=".Main" android:exported="true" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <activity android:name=".Scan" android:exported="false" android:screenOrientation="portrait"/>
+    </application>
+</manifest>
