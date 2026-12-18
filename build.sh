@@ -14,5 +14,5 @@ java com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 8 -bootclasspath
 zip -qj "$D/base.apk" "$D/dex/"*.dex
 "$BT/zipalign" -p -f 4 "$D/base.apk" "$D/aligned.apk"
 : "${KEYSTORE:?Set KEYSTORE to your private PKCS12 file}" "${KS_PASS:?Set KS_PASS first}"
-"$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass env:KS_PASS --out "$D/AnAn2FA-1.2.2.apk" "$D/aligned.apk"
-"$BT/apksigner" verify --verbose "$D/AnAn2FA-1.2.2.apk"
+"$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass env:KS_PASS --out "$D/AnAn2FA-1.3.0.apk" "$D/aligned.apk"
+"$BT/apksigner" verify --verbose "$D/AnAn2FA-1.3.0.apk"
