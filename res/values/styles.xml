@@ -1,0 +1,16 @@
+<resources>
+    <style name="App" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:windowBackground">#F2F6F7</item>
+        <item name="android:colorAccent">#007565</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:navigationBarColor">#F2F6F7</item>
+        <item name="android:statusBarColor">#F2F6F7</item>
+        <item name="android:windowDisablePreview">true</item>
+    </style>
+    <style name="PanelMotion">
+        <item name="android:windowEnterAnimation">@anim/panel_enter</item>
+        <item name="android:windowExitAnimation">@anim/panel_exit</item>
+    </style>
+</resources>
